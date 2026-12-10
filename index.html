@@ -244,6 +244,10 @@ body.font-sm .modal-preco{font-size:19px;}
 
 .notif{position:fixed;top:80px;left:50%;transform:translateX(-50%);background:#C9A84C;color:#000;font-size:13px;font-weight:700;padding:9px 20px;border-radius:20px;opacity:0;transition:opacity 0.2s;pointer-events:none;white-space:nowrap;z-index:300;}
 .notif.show{opacity:1;}
+.demo-aviso{background:#1a1a1a;color:#C9A84C;border-bottom:1px solid #C9A84C;font-size:13px;font-weight:600;text-align:center;padding:8px 14px;line-height:1.35;}
+body.hc .demo-aviso{background:#fff;color:#000;border-bottom-color:#000;}
+.codigo-input{font-size:28px;letter-spacing:0.4em;text-align:center;}
+.codigo-erro{color:#e5735c;font-size:13px;font-weight:600;margin-top:8px;min-height:18px;}
 
 .faq{background:#0a0a0a;border-top:1px solid #C9A84C;padding:32px 16px 180px;}
 .faq-titulo{font-size:13px;font-weight:700;color:#C9A84C;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:20px;text-align:center;}
@@ -472,6 +476,20 @@ body.hc .fb-enviar{background:#000;color:#fff;}
   </div>
 </div>
 
+<div class="garcom-bg" id="codigo-bg" onclick="fecharCodigo()">
+  <div class="garcom-panel" onclick="event.stopPropagation()">
+    <div class="div-puxador"></div>
+    <div class="div-titulo">🔑 Código da mesa</div>
+    <div class="garcom-label">Digite o código de 4 números que o garçom informou.</div>
+    <input class="obs-input codigo-input" id="codigo-input" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Código da mesa" onkeydown="if(event.key==='Enter')confirmarCodigo()">
+    <div class="codigo-erro" id="codigo-erro" role="alert"></div>
+    <div class="modal-btns">
+      <button class="mb-cancel" onclick="fecharCodigo()">Cancelar</button>
+      <button class="mb-add" id="codigo-ok" onclick="confirmarCodigo()">Confirmar</button>
+    </div>
+  </div>
+</div>
+
 <div class="notif" id="notif"></div>
 
 <div class="pagar-bg" id="pagar-bg" onclick="fecharPagar()">
@@ -563,6 +581,7 @@ body.hc .fb-enviar{background:#000;color:#fff;}
 </div>
 
 <script src="config-cardapio.js"></script>
+<script src="operacao.js?v=1"></script>
 <script>
 const params = new URLSearchParams(window.location.search);
 const mesa = params.get('mesa');
@@ -805,7 +824,80 @@ function mostrarNotif(msg){
   setTimeout(()=>n.classList.remove('show'),2500);
 }
 
+const OP = window.Operacao;
+const MESA_NUM = OP.lerMesa(window.location.search);
+const DEMO = OP.emDemonstracao(MESA_NUM);
+const SEM_MESA_PEDIDO = 'Para pedir, escaneie o QR Code da sua mesa.';
+const SEM_MESA_CHAMAR = 'Para chamar, escaneie o QR Code da sua mesa.';
+let acaoPendente = null;
+let conferindo = false;
+
+if(DEMO){
+  const av = document.createElement('div');
+  av.className = 'demo-aviso'; av.setAttribute('role','note');
+  av.textContent = 'Demonstração: os pedidos não vão para a cozinha. No restaurante, o QR Code da mesa envia de verdade.';
+  document.body.insertBefore(av, document.body.firstChild);
+}
+
+// Pede o código da mesa (uma vez por aparelho) e então executa a ação.
+function comMesaECodigo(acao, semMesaMsg, acaoDemo, erroInicial){
+  if(!MESA_NUM && DEMO){ acaoDemo(); return; }
+  if(!MESA_NUM){ mostrarNotif(semMesaMsg); narrar(semMesaMsg); return; }
+  const cod = OP.codigoGuardado(MESA_NUM);
+  if(cod){ acao(MESA_NUM, cod); return; }
+  acaoPendente = acao;
+  document.getElementById('codigo-input').value = '';
+  document.getElementById('codigo-erro').textContent = erroInicial || '';
+  document.getElementById('codigo-bg').classList.add('open');
+  setTimeout(()=>document.getElementById('codigo-input').focus(), 50);
+  narrar((erroInicial ? erroInicial + ' ' : '') + 'Digite o código de 4 números que o garçom informou.');
+}
+
+function fecharCodigo(){
+  document.getElementById('codigo-bg').classList.remove('open');
+  acaoPendente = null;
+}
+
+async function confirmarCodigo(){
+  if(!MESA_NUM || conferindo) return;
+  const val = document.getElementById('codigo-input').value.replace(/\D/g,'');
+  const erroEl = document.getElementById('codigo-erro');
+  if(!/^\d{4}$/.test(val)){ erroEl.textContent = 'Digite os 4 números do código.'; return; }
+  conferindo = true;
+  document.getElementById('codigo-ok').textContent = 'Conferindo…';
+  const r = await OP.conferirCodigo(MESA_NUM, val);
+  conferindo = false;
+  document.getElementById('codigo-ok').textContent = 'Confirmar';
+  if(!r.ok){ const m = OP.mensagemErro(r.erro); erroEl.textContent = m; narrar(m); return; }
+  OP.guardarCodigo(MESA_NUM, val);
+  const acao = acaoPendente;
+  fecharCodigo();
+  if(acao) await acao(MESA_NUM, val);
+}
+
+function tratarFalha(r, acao, semMesaMsg, acaoDemo){
+  const m = OP.mensagemErro(r.erro);
+  if(r.erro === 'codigo_errado'){
+    OP.esquecerCodigo(MESA_NUM);
+    comMesaECodigo(acao, semMesaMsg, acaoDemo, m);
+    return;
+  }
+  mostrarNotif(m); narrar(m);
+}
+
+async function garcomReal(m, cod){
+  const r = await OP.chamar(m, cod, 'garcom');
+  if(!r.ok){ tratarFalha(r, garcomReal, SEM_MESA_CHAMAR, abrirGarcomDemo); return; }
+  const msg = 'Garçom chamado para a mesa ' + m + '!';
+  mostrarNotif(msg); narrar(msg);
+}
+
 function chamarGarcom(){
+  comMesaECodigo(garcomReal, SEM_MESA_CHAMAR, abrirGarcomDemo);
+}
+
+// Demonstração: o modal antigo, que pergunta o número da mesa.
+function abrirGarcomDemo(){
   document.getElementById('garcom-mesa').value = mesa || '';
   document.getElementById('garcom-bg').classList.add('open');
 }
@@ -826,8 +918,9 @@ let progTimer = null;
 const PROG_FILLS = ['0%','50%','100%'];
 
 function iniciarProgresso(){
-  progStep = 0;
   if(progTimer) clearInterval(progTimer);
+  if(!DEMO){ atualizarProgresso(); return; }   // de verdade: verificarPedidos move as etapas
+  progStep = 0;
   atualizarProgresso();
   progTimer = setInterval(()=>{
     if(progStep < 2){ progStep++; atualizarProgresso(); }
@@ -865,6 +958,57 @@ function mostrarAcompanhar(){
 
 function enviarPedido(){
   if(!Object.keys(carrinho).length){mostrarNotif('Adicione itens primeiro!');return;}
+  comMesaECodigo(pedidoReal, SEM_MESA_PEDIDO, pedidoDemo);
+}
+
+let enviandoReal = false;
+async function pedidoReal(m, cod){
+  if(enviandoReal) return;
+  const itens = OP.itensDoCarrinho(carrinho);
+  if(!itens.length){ mostrarNotif('Adicione itens primeiro!'); return; }
+  const btn = document.querySelector('.btn-pedir');
+  const textoOriginal = btn.textContent;
+  enviandoReal = true;
+  btn.textContent = 'Enviando…'; btn.classList.add('carregando');
+  const r = await OP.fazerPedido(m, cod, itens);
+  enviandoReal = false;
+  btn.textContent = textoOriginal; btn.classList.remove('carregando');
+  if(!r.ok || !r.token){ tratarFalha(r, pedidoReal, SEM_MESA_PEDIDO, pedidoDemo); return; }
+  OP.guardarToken(r.token);
+  carrinho = {};
+  renderCarrinho();
+  mostrarEstadoReal('recebido');
+  abrirFeedback();
+}
+
+// Acompanhamento real: pergunta ao banco a cada 5 s pelos pedidos deste celular.
+function mostrarEstadoReal(estado){
+  if(acompanharTimer){ clearTimeout(acompanharTimer); acompanharTimer = null; }
+  const bar = document.getElementById('acompanhar-bar');
+  if(!estado){ bar.classList.remove('show','pronto'); return; }
+  bar.classList.add('show');
+  bar.classList.toggle('pronto', estado === 'pronto');
+  document.getElementById('acompanhar-icon').textContent = estado === 'pronto' ? '✅' : '🕐';
+  document.getElementById('acompanhar-texto').textContent = estado === 'pronto' ? 'Pedido pronto! A caminho da sua mesa' : 'Preparando seu pedido';
+  progStep = estado === 'recebido' ? 0 : estado === 'preparando' ? 1 : 2;
+  atualizarProgresso();
+}
+
+async function verificarPedidos(){
+  const tokens = OP.tokensGuardados();
+  if(!tokens.length) return;
+  const r = await OP.verMeusPedidos(tokens);
+  if(!r.ok) return;
+  const peds = r.pedidos || [];
+  OP.definirTokens(OP.tokensQueFicam(OP.tokensGuardados(), tokens, peds.map(p=>p.token)));
+  const ativos = peds.filter(p=>p.estado !== 'entregue');
+  const ultimo = ativos[ativos.length - 1];
+  mostrarEstadoReal(ultimo ? ultimo.estado : null);
+}
+if(!DEMO){ verificarPedidos(); setInterval(verificarPedidos, 5000); }
+
+// Demonstração (sem QR Code de mesa): simula o caminho do pedido, sem enviar nada.
+function pedidoDemo(){
   const btn = document.querySelector('.btn-pedir');
   const textoOriginal = btn.textContent;
   btn.textContent = 'Enviando…';
@@ -1025,6 +1169,16 @@ function fecharPagar(){
 }
 
 function fecharConta(){
+  comMesaECodigo(contaReal, SEM_MESA_CHAMAR, mostrarAgradecimento);
+}
+
+async function contaReal(m, cod){
+  const r = await OP.chamar(m, cod, 'conta');
+  if(!r.ok){ tratarFalha(r, contaReal, SEM_MESA_CHAMAR, mostrarAgradecimento); return; }
+  mostrarAgradecimento();
+}
+
+function mostrarAgradecimento(){
   document.getElementById('fechaconta-bg').classList.add('open');
   if(window.speechSynthesis){
     window.speechSynthesis.cancel();
