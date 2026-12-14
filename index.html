@@ -308,6 +308,30 @@ body.hc .fb-star{color:#000;}
 body.hc .fb-label{color:#333;}
 body.hc .fb-textarea{background:#fff;color:#000;border-color:#999;}
 body.hc .fb-enviar{background:#000;color:#fff;}
+
+/* Comemorações */
+.fest-chamada{display:block;width:calc(100% - 28px);max-width:640px;margin:12px auto;min-height:48px;padding:11px 16px;border-radius:13px;border:1px solid #C9A84C;background:rgba(201,168,76,0.1);color:#C9A84C;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer;}
+.fest-panel{max-height:92dvh;overflow-y:auto;outline:none;}
+.fest-abas{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;}
+.fest-abas button{min-height:48px;padding:8px;border-radius:10px;border:1px solid #666;background:transparent;color:#ccc;font-size:15px;font-family:inherit;cursor:pointer;}
+.fest-abas button[aria-pressed="true"]{border-color:#C9A84C;background:rgba(201,168,76,0.16);color:#C9A84C;font-weight:700;}
+.fest-tipos{border:0;padding:0;margin:0 0 10px;}
+.fest-tipos legend,.fest-campo{display:block;color:#ccc;font-size:16px;margin-bottom:6px;}
+.fest-tipos label,.fest-check{display:flex;align-items:center;gap:12px;min-height:46px;color:#f1ede4;font-size:16px;cursor:pointer;}
+.fest-tipos input,.fest-check input{width:22px;height:22px;flex:none;accent-color:#C9A84C;}
+.fest-check{margin-bottom:12px;}
+.fest-data{display:grid;grid-template-columns:1fr 2fr;gap:10px;}
+.fest-panel .obs-input{font-size:16px;min-height:48px;border-color:#777;}
+.fest-nota{color:#bbb;font-size:14px;line-height:1.45;margin-bottom:14px;}
+.fest-erro{margin:0 0 14px;}
+.fest-panel .mb-cancel{color:#ccc;border-color:#777;}
+.fest-chamada:focus-visible,.fest-panel button:focus-visible,.fest-panel input:focus-visible,.fest-panel select:focus-visible{outline:3px solid #fff;outline-offset:2px;}
+body.hc .fest-chamada{background:#fff;color:#000;border-color:#000;}
+body.hc .fest-abas button{color:#000;border-color:#555;}
+body.hc .fest-abas button[aria-pressed="true"]{background:#000;color:#fff;}
+body.hc .fest-tipos legend,body.hc .fest-campo,body.hc .fest-tipos label,body.hc .fest-check,body.hc .fest-nota,body.hc .fest-panel .mb-cancel{color:#000;}
+body.hc .fest-tipos input,body.hc .fest-check input{accent-color:#000;}
+body.hc .fest-chamada:focus-visible,body.hc .fest-panel :focus-visible{outline-color:#000;}
 </style>
 </head>
 <body>
@@ -324,6 +348,8 @@ body.hc .fb-enviar{background:#000;color:#fff;}
   <h1>Bistrô Elegante</h1>
   <p id="mesa-label">Bem-vindo! Faça seu pedido</p>
 </header>
+
+<button type="button" class="fest-chamada" id="festa-abrir">🎉 Comemorando uma data especial?</button>
 
 <div id="destaques"></div>
 
@@ -476,6 +502,46 @@ body.hc .fb-enviar{background:#000;color:#fff;}
   </div>
 </div>
 
+<!-- Comemorar: antes do código da mesa, que abre por cima. Lógica em comemorar.js -->
+<div class="garcom-bg" id="festa-bg">
+  <div class="garcom-panel fest-panel" id="festa-painel" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="fest-titulo">
+    <div class="div-puxador"></div>
+    <div class="div-titulo" id="fest-titulo">🎉 Comemorar</div>
+    <form id="festa-form" novalidate>
+      <div class="fest-abas">
+        <button type="button" data-aba="hoje" aria-pressed="true">É hoje, aqui na mesa</button>
+        <button type="button" data-aba="data" aria-pressed="false">Lembrar a minha data</button>
+      </div>
+      <fieldset class="fest-tipos">
+        <legend>O que vocês comemoram?</legend>
+        <label><input type="radio" name="festa" value="aniversario" checked>🎂 Aniversário</label>
+        <label><input type="radio" name="festa" value="casamento">🥂 Aniversário de casamento</label>
+        <label><input type="radio" name="festa" value="noivado">💍 Noivado</label>
+      </fieldset>
+      <div id="festa-hoje">
+        <label class="fest-check"><input type="checkbox" id="fest-segredo">É surpresa! Avisar a equipe em segredo</label>
+      </div>
+      <div id="festa-data" hidden>
+        <label class="fest-campo" for="fest-nome" id="fest-nome-rotulo">Seu nome</label>
+        <input id="fest-nome" class="obs-input" maxlength="60" autocomplete="off">
+        <div class="fest-data">
+          <div><label class="fest-campo" for="fest-dia">Dia</label><select id="fest-dia" class="obs-input"><option value="0">Dia</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option>18</option><option>19</option><option>20</option><option>21</option><option>22</option><option>23</option><option>24</option><option>25</option><option>26</option><option>27</option><option>28</option><option>29</option><option>30</option><option>31</option></select></div>
+          <div><label class="fest-campo" for="fest-mes">Mês</label><select id="fest-mes" class="obs-input"><option value="0">Mês</option><option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option><option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option><option value="7">Julho</option><option value="8">Agosto</option><option value="9">Setembro</option><option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option></select></div>
+        </div>
+        <label class="fest-campo" for="fest-whatsapp">WhatsApp com DDD</label>
+        <input id="fest-whatsapp" class="obs-input" type="tel" inputmode="tel" maxlength="20" autocomplete="tel-national">
+        <label class="fest-check"><input type="checkbox" id="fest-aceite">Aceito receber uma mensagem do restaurante nesta data</label>
+        <p class="fest-nota">Só o restaurante vê o seu contato. Para sair da lista, é só pedir à equipe.</p>
+        <div class="codigo-erro fest-erro" id="fest-erro" role="alert"></div>
+      </div>
+      <div class="modal-btns">
+        <button type="button" class="mb-cancel" data-fechar>Cancelar</button>
+        <button type="submit" class="mb-add" id="fest-enviar">Avisar a equipe</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div class="garcom-bg" id="codigo-bg" onclick="fecharCodigo()">
   <div class="garcom-panel" onclick="event.stopPropagation()">
     <div class="div-puxador"></div>
@@ -581,7 +647,7 @@ body.hc .fb-enviar{background:#000;color:#fff;}
 </div>
 
 <script src="config-cardapio.js"></script>
-<script src="operacao.js?v=1"></script>
+<script src="operacao.js?v=2"></script>
 <script>
 const params = new URLSearchParams(window.location.search);
 const mesa = params.get('mesa');
@@ -1195,6 +1261,7 @@ function fecharFechaConta(){
 renderNav();
 renderLista();
 </script>
+<script src="comemorar.js?v=1"></script>
 
 <div class="scroll-fabs" id="scroll-fabs">
   <button class="scroll-fab-btn" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="Ir ao topo" aria-label="Ir ao topo">↑</button>

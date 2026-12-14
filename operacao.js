@@ -24,6 +24,8 @@
     itens_invalidos: 'Não foi possível enviar este pedido.',
     limite: 'Muitos pedidos seguidos. Aguarde um pouco.',
     mesa_inexistente: 'Mesa não encontrada.',
+    dados_invalidos: 'Confira os dados e tente de novo.',
+    sem_aceite: 'Marque que aceita receber a mensagem.',
     rede: 'Sem conexão. Tente de novo.'
   };
 
@@ -97,7 +99,35 @@
   function chamar(mesa, codigo, tipo) { return rpc('chamar', { p_restaurante: RESTAURANTE, p_mesa: mesa, p_codigo: codigo, p_tipo: tipo }); }
   function verMeusPedidos(tokens) { return rpc('ver_meus_pedidos', { p_tokens: tokens.slice(-20) }); }
 
+  // ── comemorações (migracoes/2026-12-13_comemoracoes.sql no repo Painel-Avaliacoes) ──
+  function diasDoMes(mes) { return mes === 2 ? 29 : [4, 6, 9, 11].indexOf(mes) >= 0 ? 30 : 31; }
+
+  // As mesmas regras do banco, para avisar antes de enviar. `campo` diz onde pôr o foco.
+  function conferirComemoracao(c) {
+    var nome = c.nome.trim().replace(/\s+/g, ' ');
+    var whatsapp = c.whatsapp.replace(/\D/g, '');
+    if (/^55\d{10,11}$/.test(whatsapp)) whatsapp = whatsapp.slice(2);
+    function falta(campo, erro) { return { erro: erro, campo: campo, nome: nome, whatsapp: whatsapp }; }
+    if (!nome) return falta('nome', 'Escreva o nome.');
+    if (!c.dia) return falta('dia', 'Escolha o dia.');
+    if (!c.mes) return falta('mes', 'Escolha o mês.');
+    if (c.dia > diasDoMes(c.mes)) return falta('dia', 'Esse dia não existe neste mês.');
+    if (!/^[1-9]\d{9,10}$/.test(whatsapp)) return falta('whatsapp', 'Confira o WhatsApp, com o DDD.');
+    if (!c.aceite) return falta('aceite', 'Marque que aceita receber a mensagem.');
+    return falta('', '');
+  }
+  function avisarFesta(mesa, codigo, festa, segredo) {
+    return rpc('avisar_festa', { p_restaurante: RESTAURANTE, p_mesa: mesa, p_codigo: codigo, p_festa: festa, p_segredo: segredo });
+  }
+  function guardarComemoracao(mesa, codigo, c) {
+    return rpc('guardar_comemoracao', {
+      p_restaurante: RESTAURANTE, p_mesa: mesa, p_codigo: codigo, p_tipo: c.tipo, p_nome: c.nome,
+      p_dia: c.dia, p_mes: c.mes, p_whatsapp: c.whatsapp, p_aceite: c.aceite
+    });
+  }
+
   var Operacao = {
+    diasDoMes: diasDoMes, conferirComemoracao: conferirComemoracao, avisarFesta: avisarFesta, guardarComemoracao: guardarComemoracao,
     RESTAURANTE: RESTAURANTE, mensagemErro: mensagemErro, emDemonstracao: emDemonstracao, lerMesa: lerMesa,
     itensDoCarrinho: itensDoCarrinho, tokensQueFicam: tokensQueFicam,
     codigoGuardado: codigoGuardado, guardarCodigo: guardarCodigo, esquecerCodigo: esquecerCodigo,
